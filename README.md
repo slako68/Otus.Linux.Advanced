@@ -1,3 +1,5 @@
 ## Инфраструктура высоконагруженных систем - домашние работы
 
 * [#01. Практическое занятие по использованию Terraform.](https://github.com/slako68/Otus.Linux.Advanced/tree/main/hw01)
+* [#02. ISCSI, multipath и кластерные файловые системы: GFS2.](https://github.com/slako68/Otus.Linux.Advanced/tree/main/hw02)
+* [#03. Nginx - балансировка и отказоустойчивость.](https://github.com/slako68/Otus.Linux.Advanced/tree/main/hw03)

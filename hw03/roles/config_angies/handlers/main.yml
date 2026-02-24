@@ -1,0 +1,10 @@
+--- 
+- name: Restart angie
+  systemd:
+    name: "{{ item }}"
+    state: restarted
+    enabled: true
+  with_items:
+      - angie
+  when: ansible_hostname == 'balancer' or ansible_hostname is match("angie-*")
+...

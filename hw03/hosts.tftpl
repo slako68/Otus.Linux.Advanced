@@ -1,0 +1,14 @@
+[angies]  
+%{for server in angies ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=ubuntu
+%{ endfor ~}  
+    
+[balancers]  
+%{for server in balancers ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=ubuntu
+%{ endfor ~}  
+
+[dbs]  
+%{for server in dbs ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=ubuntu
+%{ endfor ~}  

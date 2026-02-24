@@ -1,0 +1,9 @@
+[initiators]  
+%{for server in initiators ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=ubuntu
+%{ endfor ~}  
+    
+[targets]  
+%{for server in targets ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=ubuntu
+%{ endfor ~}  

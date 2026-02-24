@@ -1,0 +1,59 @@
+---
+
+- name: Install ca-certificates curl
+  ansible.builtin.apt:
+    pkg:
+    - ca-certificates
+    - curl
+    state: latest
+    update_cache: yes
+  when: ansible_hostname == 'balancer' or ansible_hostname is match("angie-*")
+
+- name: Add repo angie
+  shell: |
+        sudo curl -o /etc/apt/trusted.gpg.d/angie-signing.gpg https://angie.software/keys/angie-signing.gpg
+        echo "deb https://download.angie.software/angie/$(. /etc/os-release && echo "$ID/$VERSION_ID $VERSION_CODENAME") main" | sudo tee /etc/apt/sources.list.d/angie.list > /dev/null
+  when: ansible_hostname == 'balancer' or ansible_hostname is match("angie-*")
+
+- name: Install angie
+  ansible.builtin.apt:
+    pkg:
+    - angie
+    state: latest
+    update_cache: yes
+  when: ansible_hostname == 'balancer' or ansible_hostname is match("angie-*")
+
+- name: Setup balancer
+  ansible.builtin.copy:
+    src: ./roles/config_angies/files/balancer.conf
+    dest: /etc/angie/http.d/default.conf
+    follow: yes
+  when: ansible_hostname == 'balancer'
+  notify:
+    - Restart angie
+
+- name: Setup angies
+  ansible.builtin.copy:
+    src: ./roles/config_angies/files/angies.conf
+    dest: /etc/angie/http.d/default.conf
+    follow: yes
+  when: ansible_hostname is match("angie-*")
+  notify:
+    - Restart angie
+
+- name: Install docker
+  ansible.builtin.apt:
+    pkg:
+    - docker.io
+    state: latest
+  when: ansible_hostname == 'db-1'
+
+- name: Запуск Docker контейнера
+  docker_container:
+    name: webdebugger
+    image: vscoder/webdebugger:latest
+    state: started
+    ports:
+      - "8080:8080"
+  when: ansible_hostname == 'db-1'
+  

@@ -1,0 +1,8 @@
+---
+- name: Install and Confifuration ISCSI
+  hosts: all
+  gather_facts: true
+  become: true
+  roles:
+    - config_iscsi    
+...
