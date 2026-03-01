@@ -3,8 +3,10 @@ terraform {
     yandex = {
       source = "yandex-cloud/yandex"
     }
+    random = {
+      source  = "hashicorp/random"
+    }
   }
-  #required_version = ">=0.13"
 }
 
 provider "yandex" {
@@ -35,3 +37,4 @@ resource "yandex_vpc_subnet" "iscsi2" {
   network_id     = yandex_vpc_network.develop.id
   v4_cidr_blocks = var.iscsi2_cidr
 }
+

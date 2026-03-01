@@ -9,8 +9,8 @@ resource "local_file" "hosts" {
  
 resource "null_resource" "ansible_provisioning" {  
   depends_on = [resource.yandex_compute_instance.storage]
-  provisioner "local-exec" {  
-    command = "sleep 120 && ansible-playbook iscsi.yml"   
+  provisioner "local-exec" {   
+    command = "sleep 120 && ansible-playbook -e pass=${var.pcs_pass} iscsi.yml"   
     working_dir = path.module  
     interpreter = ["bash", "-c"]  
   }  

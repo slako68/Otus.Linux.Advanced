@@ -1,7 +1,7 @@
 
 variable "ubuntu" {
   type        = string
-  default     = "ubuntu-2404-lts"
+  default     = "centos-stream-9-oslogin"
   description = "ubuntu_name"
 }
 
@@ -52,4 +52,7 @@ variable "vms_ssh_root_key" {
     serial-port-enable = 1
     ssh-keys           = "~/.ssh/id_rsa.pub"
   }
+}
+variable "pcs_pass" {
+  type        = string
 }

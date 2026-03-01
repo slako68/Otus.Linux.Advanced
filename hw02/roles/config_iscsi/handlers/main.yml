@@ -1,14 +1,13 @@
 --- 
-- name: Restart All
-  systemd:
-    name: "{{ item }}"
-    state: restarted
-    enabled: true
-  with_items:
-      - corosync
-      - pacemaker
-      - iscsi
-  when: ansible_hostname is match("init-*")
+# - name: Restart All
+#   systemd:
+#     name: "{{ item }}"
+#     state: restarted
+#     enabled: true
+#   with_items:
+#       - corosync
+#       - pacemaker
+#   when: ansible_hostname is match("init-*")
 
 - name: Restart target
   systemd:
