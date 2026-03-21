@@ -1,0 +1,10 @@
+--- 
+- name: Restart target
+  systemd:
+    name: "{{ item }}"
+    state: restarted
+    enabled: true
+  with_items:
+      - target
+  when: ansible_hostname == 'db'
+...

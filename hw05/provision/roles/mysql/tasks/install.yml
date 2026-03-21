@@ -1,0 +1,74 @@
+---
+
+- name: "Install gnupg"
+  ansible.builtin.apt:
+    name: gnupg2
+    update_cache: yes
+
+- name: "Install percona-release package"
+  ansible.builtin.apt:
+    deb: "https://repo.percona.com/apt/percona-release_latest.{{ ansible_distribution_release }}_all.deb"
+
+- name: "Update apt cache"
+  ansible.builtin.apt:
+    update_cache: yes
+
+- name: "Configure Percona repo for PXC"
+  ansible.builtin.shell: percona-release enable-only pxc-80 release
+
+- name: "Configure Percona repo for tools"
+  ansible.builtin.shell: percona-release enable tools release
+
+- name: "Update apt cache"
+  ansible.builtin.apt:
+    update_cache: yes
+
+- name: "Install python-is-python3 (Ubuntu >= Focal/20.04)"
+  ansible.builtin.apt:
+    name: "python-is-python3"
+  when:
+    - ansible_distribution_version is version_compare('20.04', '>=')
+
+- ansible.builtin.debug:
+    msg: "ansible_python_interpreter major version: {{ ansible_python.version.major }}"
+
+- name: "Install package dependencies for ansible MySQL modules (python 2)"
+  ansible.builtin.apt:
+    name: "python-mysqldb"
+  when:
+    - ansible_python.version.major == 2     
+
+- name: "Install package dependencies for ansible MySQL modules (python 3)"
+  ansible.builtin.apt:
+    name: 
+      - "python3-pymysql"
+      - "python3-mysqldb"
+  when:
+    - ansible_python.version.major == 3     
+
+- name: "Install percona cluster packages, ProxySQL and dependencies on Ubuntu"
+  ansible.builtin.apt:
+    name:
+      - "percona-xtradb-cluster"
+      - "percona-xtradb-cluster-client"
+      - "proxysql2"
+    state: "present"
+  when: mysql_version_major|int >= 8
+
+- name: "Install mc, percona-toolkit and Percona Xtrabackup"
+  ansible.builtin.apt:
+    name:
+      - percona-xtrabackup-80
+      - mc
+      - percona-toolkit
+      - zstd
+      - lz4
+    update_cache: yes
+
+- name: "Adjust permissions of datadir"
+  ansible.builtin.file:
+    path: "{{ mysql_datadir }}"
+    owner: "mysql"
+    group: "mysql"
+    mode: 0700
+    state: "directory"

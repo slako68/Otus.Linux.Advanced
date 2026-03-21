@@ -1,0 +1,17 @@
+ENV['VAGRANT_SERVER_URL'] = 'https://vagrant.elab.pro'
+
+Vagrant.configure(2) do |config|
+  N = 3
+  (1..N).each do |i|
+    config.vm.define "pxc#{i}" do |node|
+      node.vm.box = "bento/ubuntu-24.04"
+      node.vm.synced_folder ".", "/vagrant"
+      node.vm.hostname = "pxc#{i}"
+      node.vm.network "private_network", ip:"10.0.26.20#{i}"
+      node.vm.provider :libvirt do |libvirt|
+        libvirt.cpus = "2"
+        libvirt.memory = "1024"
+      end
+    end
+  end
+end

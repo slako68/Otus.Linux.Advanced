@@ -1,0 +1,21 @@
+---
+- name: Install nginx
+  ansible.builtin.dnf:
+    pkg:
+    - nginx
+
+- name: Enable and Start
+  systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  with_items:
+      - nginx
+
+- name: Setup nginx
+  ansible.builtin.copy:
+    src: ./roles/config_frontends/files/nginx.conf
+    dest: /etc/nginx/nginx.conf
+    follow: yes
+  notify:
+    - Restart nginx

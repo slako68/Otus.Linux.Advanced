@@ -1,0 +1,22 @@
+---
+- name: Install and Confifuration ISCSI
+  hosts: all
+  gather_facts: true
+  become: true
+  roles:
+    - config_iscsi    
+
+- name: Install and Confifuration frontends
+  hosts: frontends
+  gather_facts: true
+  become: true
+  roles:
+    - config_frontends   
+
+# - name: Install and Confifuration db
+#   hosts: dbs
+#   gather_facts: true
+#   become: true
+#   roles:
+#     - config_db
+...

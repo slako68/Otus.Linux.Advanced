@@ -1,0 +1,13 @@
+---
+
+- name: "Install packets (Debian)"
+  ansible.builtin.include_tasks: install.yml
+  tags: install
+
+- name: "Configure (Debian)"
+  ansible.builtin.include_tasks: configure.yml
+  tags: configure
+
+- name: "Bootstrap cluster"
+  ansible.builtin.include_tasks: bootstrap_cluster.yml
+  tags: cluster

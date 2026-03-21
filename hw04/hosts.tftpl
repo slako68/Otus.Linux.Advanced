@@ -1,0 +1,14 @@
+[frontends]  
+%{for server in frontends ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=fedora
+%{ endfor ~}  
+
+[backends]  
+%{for server in backends ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=fedora
+%{ endfor ~}  
+
+[dbs]  
+%{for server in dbs ~}  
+${server.name} ansible_host=${server.network_interface[0].nat_ip_address} ansible_user=fedora
+%{ endfor ~}  
