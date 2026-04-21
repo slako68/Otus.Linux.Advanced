@@ -1,0 +1,6 @@
+[all:vars]
+ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+
+pve1  ansible_host=192.168.122.101 vm_name=pve1 ansible_ssh_private_key_file=.vagrant/machines/pve1/libvirt/private_key ansible_user=vagrant  cluster_ip=192.168.122.101
+pve2  ansible_host=192.168.122.102 vm_name=pve1 ansible_ssh_private_key_file=.vagrant/machines/pve2/libvirt/private_key ansible_user=vagrant  cluster_ip=192.168.122.102
+pve-nfs  ansible_host=192.168.122.103 vm_name=pve-nfs ansible_ssh_private_key_file=.vagrant/machines/pve-nfs/libvirt/private_key ansible_user=vagrant  cluster_ip=192.168.122.103

@@ -1,0 +1,264 @@
+---
+- name: cluster prepare
+  hosts: pve1,pve2
+  become: true
+  tags:
+    - all
+  vars:
+    cluster_ip_map:
+      pve1: "192.168.122.101"
+      pve2: "192.168.122.102"
+      pve-nfs: "192.168.122.103"
+
+  tasks:
+    - name: Set cluster_ip fact based on hostname
+      set_fact:
+        cluster_ip: "{{ cluster_ip_map[inventory_hostname] }}"
+      when: inventory_hostname in cluster_ip_map.keys()
+
+    - name: Fail if cluster_ip not defined
+      fail:
+        msg: "cluster_ip not defined for host {{ inventory_hostname }}"
+      when: cluster_ip is not defined
+
+    - name: Add hosts
+      copy:
+        dest: "/etc/hosts"
+        content: |
+          127.0.0.1       localhost
+          192.168.122.101  pve1
+          192.168.122.102  pve2
+          192.168.122.103  pve-nfs
+
+    - name: "Add custom repo"
+      copy:
+        dest: /etc/apt/sources.list.d/pve-install-repo.list
+        content: |
+          deb [arch=amd64] http://download.proxmox.com/debian/pve bullseye pve-no-subscription
+
+    - name: Download gpg with check
+      ansible.builtin.get_url:
+        url: https://enterprise.proxmox.com/debian/proxmox-release-bullseye.gpg
+        dest: /etc/apt/trusted.gpg.d/proxmox-release-bullseye.gpg
+
+    - name: "update"
+      block:
+        - name: "Update all"
+          apt:
+            upgrade: yes
+            update_cache: yes
+            force_apt_get: yes
+          register: update_result
+          until: update_result is succeeded
+          retries: 2
+          delay: 10
+
+      rescue:
+        - name: "Rebooting the node because the update failed"
+          ansible.builtin.reboot:
+            connect_timeout: 5
+            reboot_timeout: 300
+            pre_reboot_delay: 0
+          when: update_result.failed
+
+        - name: "patch deb conf"
+          shell: |
+            debconf-set-selections <<< "grub-pc grub-pc/install_devices multiselect /dev/vda"
+          args:
+            executable: /bin/bash
+
+        - name: "Retry Update all packages after reboot"
+          apt:
+            upgrade: yes
+            update_cache: yes
+            force_apt_get: yes
+
+    - name: "Install custom kernel"
+      apt:
+        name: pve-kernel-5.15
+        state: present
+        update_cache: yes
+
+    - name: "Install ifupdown"
+      apt:
+        name: ifupdown
+        state: present
+
+    - name: Reboot the Debian or Ubuntu server
+      reboot:
+        msg: "Reboot initiated by Ansible due to kernel updates"
+        connect_timeout: 5
+        reboot_timeout: 300
+        pre_reboot_delay: 0
+        post_reboot_delay: 30
+        test_command: uptime
+
+    - name: Preconfigure postfix
+      shell: |
+        debconf-set-selections <<< "postfix postfix/mailname string $(hostname)"
+        debconf-set-selections <<< "postfix postfix/main_mailer_type string 'Internet Site'"
+      args:
+        executable: /bin/bash
+
+    - name: Clean existing addresses from eth1 to prevent conflicts (127.0.0.1/21, /32 etc)
+      shell: |
+        ip addr flush dev eth1 2>/dev/null || true
+      args:
+        executable: /bin/bash
+      ignore_errors: yes
+
+    - name: Configure /etc/network/interfaces for cluster network
+      copy:
+        dest: /etc/network/interfaces
+        content: |
+          auto lo
+          iface lo inet loopback
+
+          auto eth0
+          iface eth0 inet dhcp
+
+          auto eth1
+          iface eth1 inet static
+              address {{ cluster_ip }}/24
+
+
+    - name: Apply network configuration immediately
+      shell: |
+        ifdown eth1 2>/dev/null || true
+        ifup eth1
+      args:
+        executable: /bin/bash
+      when: inventory_hostname in ['pve1', 'pve2']
+
+    - name: "Install postfix,proxmox,iscsi"
+      apt:
+        name:
+          - postfix
+          - proxmox-ve
+          - open-iscsi
+        state: present
+        update_cache: yes
+
+    - name: "Deinstall old kernel"
+      apt:
+        name: 
+          - linux-image-amd64
+          - linux-image-5.10*
+        state: absent
+
+    - name: Change root password
+      user:
+        name: root
+        update_password: always
+        password: "{{ 'proxmox' | password_hash('sha512') }}"
+
+    - name: Install ceph
+      shell:
+        echo y | pveceph install
+
+    - name: Restart NTP client
+      service:
+        name: systemd-timesyncd.service
+        state: restarted
+
+- name: NFS server
+  hosts: pve-nfs
+  become: true
+  tags:
+    - all
+  vars:
+    cluster_ip_map:
+      pve-nfs: "192.168.122.103"
+
+  tasks:
+    - name: "Install ifupdown"
+      apt:
+        name: ifupdown
+        state: present
+
+    - name: Set cluster_ip fact based on hostname
+      set_fact:
+        cluster_ip: "{{ cluster_ip_map[inventory_hostname] }}"
+      when: inventory_hostname in cluster_ip_map.keys()
+
+    - name: Fail if cluster_ip not defined
+      fail:
+        msg: "cluster_ip not defined for host {{ inventory_hostname }}"
+      when: cluster_ip is not defined
+
+    - name: Clean existing addresses from eth1 to prevent conflicts
+      shell: |
+        ip addr flush dev eth1 2>/dev/null || true
+      args:
+        executable: /bin/bash
+      ignore_errors: yes
+
+    - name: Configure /etc/network/interfaces for NFS node
+      copy:
+        dest: /etc/network/interfaces
+        content: |
+          auto lo
+          iface lo inet loopback
+
+          auto eth0
+          iface eth0 inet dhcp
+
+          auto eth1
+          iface eth1 inet static
+              address {{ cluster_ip }}/24
+
+    - name: Apply network configuration immediately
+      shell: |
+        ifdown eth1 2>/dev/null || true
+        sleep 2
+        ifup eth1 || true
+      args:
+        executable: /bin/bash
+      ignore_errors: yes
+
+    - name: Update APT cache
+      apt:
+        update_cache: yes
+
+    - name: Install NFS packages
+      apt:
+        name: nfs-kernel-server
+        state: present
+
+    - name: Create NFS Share directory
+      file:
+        path: /nfs_share
+        state: directory
+        mode: '0755'
+
+    - name: Check if /dev/vdb is already formatted as ext4
+      command: blkid -s TYPE -o value /dev/vdb
+      ignore_errors: true
+      register: blkid_check
+      changed_when: false
+
+    - name: Format /dev/vdb as ext4 if not already formatted
+      command: mkfs.ext4 -F /dev/vdb
+      when: blkid_check.stdout != "ext4" or blkid_check.rc != 0
+
+    - name: Mount disk /dev/vdb to NFS Share directory
+      mount:
+        path: /nfs_share
+        src: /dev/vdb
+        fstype: ext4
+        state: mounted
+
+    - name: Configure NFS Exports
+      lineinfile:
+        path: /etc/exports
+        line: "/nfs_share *(rw,sync,no_subtree_check,no_root_squash)"
+        state: present
+
+    - name: Export NFS shares
+      command: exportfs -ra
+
+    - name: Restart NFS Server
+      service:
+        name: nfs-kernel-server
+        state: restarted
+        enabled: yes
